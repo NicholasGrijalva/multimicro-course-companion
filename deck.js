@@ -10,11 +10,13 @@
   const mini = document.getElementById("mini");
   let i = 0;
 
-  function clamp(n) { return Math.max(0, Math.min(slides.length - 1, n)); }
+  function clamp(n) { if (!Number.isFinite(n)) n = 0; return Math.max(0, Math.min(slides.length - 1, n)); }
 
   function sync() {
-    // derive current index from scroll position (handles swipe + buttons)
-    i = clamp(Math.round(deck.scrollLeft / deck.clientWidth));
+    // derive current index from scroll position (handles swipe + buttons).
+    // guard clientWidth: it can be 0 before layout settles, which would make NaN.
+    const w = deck.clientWidth || 1;
+    i = clamp(Math.round(deck.scrollLeft / w));
     bar.style.width = ((i + 1) / slides.length) * 100 + "%";
     counter.textContent = (i + 1) + " / " + slides.length;
     mini.textContent = slides[i].dataset.title || "";
@@ -32,6 +34,10 @@
   prev.addEventListener("click", () => go(i - 1));
   next.addEventListener("click", () => go(i + 1));
 
+  // Closing slide's "Start the course" button jumps back to Module 1.
+  const startBtn = document.getElementById("startBtn");
+  if (startBtn) startBtn.addEventListener("click", (e) => { e.preventDefault(); go(1); });
+
   document.addEventListener("keydown", (e) => {
     if (["ArrowRight", "PageDown"].includes(e.key)) { e.preventDefault(); go(i + 1); }
     if (["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); go(i - 1); }
@@ -43,5 +49,7 @@
   deck.addEventListener("scroll", () => { clearTimeout(t); t = setTimeout(sync, 80); }, { passive: true });
   window.addEventListener("resize", () => go(i));
 
-  sync();
+  // Run the first sync once layout has resolved so labels never flash "NaN".
+  requestAnimationFrame(sync);
+  window.addEventListener("load", sync);
 })();
